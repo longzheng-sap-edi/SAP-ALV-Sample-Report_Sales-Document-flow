@@ -1,0 +1,127 @@
+*&---------------------------------------------------------------------*
+*& Include          ZSDR_022_TOP
+*&---------------------------------------------------------------------*
+*-----------------------------------------------------------------------
+*  G L O B A L   V A R I A B L E S
+*-----------------------------------------------------------------------
+TABLES:vbak,lips,bsad,vbrk,vbkd.
+* Add start of James - ED1K904617
+TABLES: vbap.
+* Add end of James - ED1K904617
+CONSTANTS:lv_zmp0(4) TYPE c  VALUE 'ZMP0',
+          lv_zpr0(4) TYPE c  VALUE 'ZPR0',
+          lv_re(2)   TYPE c  VALUE 'RE',
+          lv_rv(2)   TYPE c  VALUE 'RV',
+          lv_z008(4) TYPE c  VALUE 'Z008',
+          lv_z007(4) TYPE c  VALUE 'Z007'.
+TYPES:BEGIN OF  ly_data,
+        vkorg    TYPE vkorg,   "Sales Org
+        auart    TYPE auart,   "Document type
+        bezei    TYPE bezei,   "Document type Description "TVAKT
+        augru    TYPE augru,   "Order Reason Code
+        bezei_r  TYPE bezei40, "Order Reason Code Description"TVAUT
+        posnr    TYPE posnr,   "ITEM
+        uepos    type uepos,   "High level item
+        matnr    TYPE matnr,   "material
+        maktx    TYPE maktx,   "Material Description
+        kwmeng   TYPE kwmeng,  "QTY
+        zmeng    TYPE dzmeng,  "QTY for order type z007/z008
+        netwr    TYPE netwr,   "$VALUE
+        netwr_p  TYPE netwr,   "$VALUE/EA
+        erdat    TYPE erdat,   "Posted Date
+        kunnr    TYPE kunag,   "SOLD-TO PARTY
+        name1    TYPE name1,   "SOLD-TO PARTY Name
+        bill_to  TYPE kunag,   "BILL-TO PARTY
+        name2    TYPE name1,   "Bill-to PARTY Name
+        vbtyp    TYPE vbtypl,
+        vbeln    TYPE vbeln_va, "SD Document#
+        vbeld    TYPE vbeln_vl, "DELIVERY DOCUMENT#
+        posnr_vl TYPE posnr_vl,
+        vbelv    TYPE vbeln_vf, "BILLING DOCUMENT#
+        posnr_vf TYPE posnr_vf,
+        augbl    TYPE augbl,   "CLEARING DOCUMENT #
+        knumv    TYPE knumv,   "Number of the Document Condition
+        vgbel    TYPE vgbel,
+        abgru    TYPE abgru_va,
+        bstkd    TYPE bstkd,
+* Add start of James - D1K904546
+        werks    TYPE vbap-werks,
+* Add end of James - D1K904546
+        prosa    type vbap-prosa,  "Replacement
+      END  OF   ly_data.
+TYPES:BEGIN OF  ly_output,
+        vkorg          TYPE vkorg,   "Sales Org
+        auart          TYPE auart,   "Document type
+        bezei          TYPE bezei,   "Document type Description "TVAKT
+        augru          TYPE augru,   "Order Reason Code
+        bezei_r        TYPE bezei40, "Order Reason Code Description"TVAUT
+        bstkd          TYPE bstkd,
+        posnr          TYPE posnr,   "ITEM
+        matnr          TYPE matnr,   "material
+        maktx          TYPE maktx,   "Material Description
+        kwmeng         TYPE kwmeng,  "QTY
+        netwr          TYPE netwr,   "$VALUE
+        netwr_p        TYPE netwr,   "$VALUE/EA
+        erdat          TYPE erdat,   "Posted Date
+        kunnr          TYPE kunag,   "SOLD-TO PARTY
+        name1          TYPE name1,   "SOLD-TO PARTY Name
+        bill_to        TYPE kunag,   "BILL-TO PARTY
+        name2          TYPE name1,   "Bill-to PARTY Name
+        vbeln          TYPE vbeln_va, "SD Document#
+        vbeld          TYPE vbeln_vl, "DELIVERY DOCUMENT#
+        posnr_vl       TYPE posnr_vl,
+        vbelv          TYPE vbeln_vf, "BILLING DOCUMENT#
+        posnr_vf       TYPE posnr_vf,
+        fkdat          TYPE fkdat,    "Biling Date
+        augbl          TYPE augbl,   "CLEARING DOCUMENT #
+* Add start of James - ED1K904372
+        ship_to        TYPE kunwe, "Ship to
+        sh_name1       TYPE adrc-name1,
+        sh_street      TYPE adrc-street,
+        sh_city1       TYPE adrc-city1,
+        sh_region      TYPE adrc-region,
+        sh_post_code1  TYPE adrc-post_code1,
+        sh_country     TYPE adrc-country,
+        sh_telno       TYPE adrc-tel_number,
+* Add end of James - ED1K904372
+* Add start of James - D1K904546
+        werks          TYPE vbap-werks,
+        origin_doc     TYPE vbfa-vbelv,
+* Add end of James - D1K904546
+        wadat_ist      TYPE wadat_ist,
+        lfdat          TYPE lfdat,
+        trackingnumber TYPE /erpis/trackingnumber,
+        dlvon          TYPE sy-datum,
+      END  OF   ly_output.
+TYPES: BEGIN OF ly_dtype,
+         auart TYPE auart,
+         bezei TYPE bezei,
+       END OF ly_dtype,
+       BEGIN OF ly_otype,
+         augru   TYPE augru,
+         bezei_r TYPE bezei40,
+       END OF ly_otype,
+*       BEGIN OF ly_kunnr,
+*         kunnr TYPE kunag,
+*         name1 TYPE name1_gp,
+*       END OF ly_kunnr,
+       BEGIN OF ly_prcd,
+         knumv TYPE knumv,
+         kposn TYPE kposn,
+         kschl TYPE kscha,
+         kbetr TYPE vfprc_element_amount,
+         kpein TYPE kpein,
+       END OF ly_prcd,
+       BEGIN OF ly_lips,
+         vbeln TYPE vbeln_vl,
+         vgbel TYPE vgbel,
+         posnr TYPE posnr_vl,
+         matnr TYPE matnr,
+       END OF ly_lips.
+
+DATA:gt_data   TYPE STANDARD TABLE OF ly_data,
+     gt_output TYPE STANDARD TABLE OF ly_output,
+     gs_output TYPE ly_output,
+     gs_data   TYPE ly_data.
+DATA:lr_salv   TYPE REF TO cl_salv_table.
+DATA gra_vkorg TYPE RANGE OF vbak-vkorg.

@@ -1,0 +1,37 @@
+*----------------------------------------------------------------------------------*
+* Program ID           : ZSDR_025                                                  *
+* PROGRAM TITLE        : Sales Document Flow Report                                *
+* AUTHOR               : LongZheng                                             *
+* SUPPLIER             :                                                           *
+* DATE                 : 2022-03-03                                                *
+* DEVELOPMENT ID       :                                                           *
+* CHANGE REQUEST (CTS) :                                                           *
+* DESCRIPTION          : Sales Document Flow Report                                *
+*===================================================================================
+* CHANGE HISTORY LOG                                                               *
+*----------------------------------------------------------------------------------*
+* MOD. NO.  DATE    | NAME           | CORRECTION NUMBER  | CHANGE REFERENCE #     *
+*----------------------------------------------------------------------------------*
+* MOD-001 |DD/MM/YYYY| XXXXXXXXXXXXXX | XXXXXXXXXX         | XXXXXXXXXX            *
+*----------------------------------------------------------------------------------*
+REPORT  zsdr_025a.
+
+INCLUDE zsdr_025a_top.
+*INCLUDE zsdr_025_top.
+
+INCLUDE zsdr_025a_sel.
+*INCLUDE zsdr_025_sel.
+
+INCLUDE zsdr_025a_f01.
+*INCLUDE zsdr_025_f01.
+
+AT SELECTION-SCREEN ON so_vkorg.
+* Check sales org.
+  PERFORM check_sales_org.
+
+*-----------------------------------------------------------------------------------
+*  S T A R T - O F - S E L E C T I O N
+*-----------------------------------------------------------------------------------
+START-OF-SELECTION.
+
+  PERFORM frm_execute.

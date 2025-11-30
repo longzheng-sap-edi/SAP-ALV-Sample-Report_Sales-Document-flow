@@ -1,0 +1,1032 @@
+*&---------------------------------------------------------------------*
+*& Include          ZSDR_022_F01
+*&---------------------------------------------------------------------*
+*&---------------------------------------------------------------------*
+*& Form FRM_EXECUTE
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM frm_execute .
+  DATA:lt_dtype    TYPE STANDARD TABLE OF ly_dtype,
+       lt_otype    TYPE STANDARD TABLE OF ly_otype,
+       lt_temp     TYPE STANDARD TABLE OF ly_data,
+       lt_output   TYPE STANDARD TABLE OF ly_output,
+       lt_output_t TYPE STANDARD TABLE OF ly_output,
+*       lt_kunnr    TYPE STANDARD TABLE OF ly_kunnr,
+       lt_prcd     TYPE STANDARD TABLE OF ly_prcd,
+       ls_output_t TYPE ly_output,
+       ls_dtype    TYPE ly_dtype,
+       ls_otype    TYPE ly_otype,
+       ls_temp     TYPE ly_data,
+*       ls_kunnr    TYPE ly_kunnr,
+       lv_tabix    TYPE sy-tabix.
+
+* Add start of LongZheng - ED1K904372
+*  DATA: BEGIN OF lt_ship_to OCCURS 0,
+*          vbeln TYPE vbpa-vbeln,
+*          kunwe TYPE kunwe,
+*          adrnr TYPE vbpa-adrnr,
+*        END OF lt_ship_to,
+*        lt_ship_to_tmp LIKE TABLE OF lt_ship_to,
+*        BEGIN OF lt_ship_to_addr OCCURS 0,
+*          addrnumber TYPE adrc-addrnumber,
+*          name1      TYPE adrc-name1,
+*          street     TYPE adrc-street,
+*          city1      TYPE adrc-city1,
+*          region     TYPE adrc-region,
+*          post_code1 TYPE adrc-post_code1,
+*          country    TYPE adrc-country,
+*          tel_number TYPE adrc-tel_number,
+*        END OF lt_ship_to_addr.
+* Add end of James - ED1K904372
+
+* Add start of James - D1K904546
+  DATA: BEGIN OF lt_vbfa OCCURS 0,
+          vbelv   TYPE vbfa-vbelv,
+          posnv   TYPE vbfa-posnv,
+          vbeln   TYPE vbfa-vbeln,
+          posnn   TYPE vbfa-posnn,
+          vbtyp_n TYPE vbtypl_n,
+          vbtyp_v TYPE vbtypl_v,
+        END OF lt_vbfa.
+  DATA: lt_vbfa_vl LIKE lt_vbfa OCCURS 0,
+        lt_vbfa_vf LIKE lt_vbfa OCCURS 0.
+
+* Add end of James - D1K904546
+*Start of Rachel 2022.09.12
+*  TYPES: BEGIN OF ly_bill_to,
+*           vbeln TYPE vbpa-vbeln,
+*           kunnr TYPE vbpa-kunnr,
+*           name1 TYPE kna1-name1,
+*         END OF ly_bill_to,
+  TYPES: BEGIN OF ly_vbrp,
+           aubel     TYPE vbrp-aubel,
+           aupos     TYPE vbrp-aupos,
+           vgbel     TYPE vbrp-vgbel,
+           vgpos     TYPE vbrp-vgpos,
+           vbeln     TYPE bsad-xblnr,
+           posnr     TYPE vbrp-posnr,
+           matnr     TYPE matnr,
+           fkimg     TYPE vbrp-fkimg,
+           netwr     TYPE vbrp-netwr,
+           vgtyp     TYPE vbrp-vgtyp,
+           vbtyp_ana TYPE vbrp-vbtyp_ana,
+           prosa     TYPE vbrp-prosa,
+           augbl     TYPE bsad-augbl,
+           fkdat     TYPE vbrk-fkdat,
+         END OF ly_vbrp,
+         BEGIN OF ly_bsad,
+           xblnr TYPE bsad-xblnr,
+           augbl TYPE bsad-augbl,
+         END OF ly_bsad.
+  DATA:"lt_bill_to TYPE STANDARD TABLE OF ly_bill_to,
+    lt_vbrp        TYPE STANDARD TABLE OF ly_vbrp,
+    lt_bsad        TYPE STANDARD TABLE OF ly_bsad,
+    ls_bsad        TYPE ly_bsad,
+    ls_vbrp        TYPE ly_vbrp,
+    lv_netwr       TYPE netwr,
+    lv_netwr_split TYPE netwr.
+  "ls_bill_to TYPE ly_bill_to.
+
+  DATA: lt_makt TYPE TABLE OF makt.
+
+  SELECT a~vbeln,
+         a~vbtyp,
+         a~auart,
+         a~vkorg,
+         a~augru,
+         a~kunnr,
+         a~knumv,
+         a~erdat,
+         a~vgbel,
+         b~posnr,
+         b~uepos,
+         b~matnr,
+         b~kwmeng,
+         b~zmeng,
+         b~netwr,
+         b~abgru,
+         b~werks,
+         b~prosa,
+         c~bstkd
+     INTO CORRESPONDING FIELDS OF TABLE @gt_data
+      FROM vbak AS a
+      INNER JOIN vbap AS b
+              ON a~vbeln = b~vbeln
+      INNER JOIN vbkd AS c
+              ON c~vbeln = b~vbeln
+     WHERE a~vkorg IN @gra_vkorg AND  "@so_vkorg AND
+           a~auart IN @so_auart AND
+           a~kunnr IN @so_kunnr AND
+           a~erdat IN @so_erdat AND
+           a~vbeln IN @so_vbeln AND
+           b~matnr IN @so_matnr AND
+           c~posnr = '000000'   AND
+           c~bstkd IN @so_bstkd.
+
+  IF sy-subrc <> 0.
+    MESSAGE s015(zsd01) DISPLAY LIKE 'E'.
+    LEAVE LIST-PROCESSING.
+  ENDIF.
+
+  CLEAR:lt_temp[],lt_temp,ls_temp.
+  DELETE gt_data WHERE abgru IS  NOT INITIAL.
+  lt_temp[] = gt_data[].
+  IF lt_temp[] IS NOT INITIAL.
+    SORT lt_temp BY auart .
+    DELETE ADJACENT DUPLICATES FROM lt_temp COMPARING auart.
+    SELECT  auart,
+            bezei
+      INTO  CORRESPONDING FIELDS OF TABLE @lt_dtype
+      FROM  tvakt
+      FOR ALL ENTRIES IN @lt_temp
+      WHERE auart = @lt_temp-auart
+        AND spras = @sy-langu.
+    SORT lt_dtype BY auart.
+  ENDIF.
+
+  CLEAR:lt_temp[],lt_temp,ls_temp.
+  lt_temp[] = gt_data[].
+  IF lt_temp[] IS NOT INITIAL.
+    SORT lt_temp BY augru .
+    DELETE ADJACENT DUPLICATES FROM lt_temp COMPARING augru .
+    SELECT  augru,
+            bezei AS bezei_r
+      INTO  CORRESPONDING FIELDS OF TABLE @lt_otype
+      FROM  tvaut
+      FOR ALL ENTRIES IN @lt_temp
+      WHERE augru = @lt_temp-augru
+        AND spras = @sy-langu.
+    SORT lt_otype BY augru.
+  ENDIF.
+
+*  CLEAR:lt_temp[],lt_temp,ls_temp.
+*  lt_temp[] = gt_data[].
+*  IF lt_temp[] IS NOT INITIAL.
+*    SORT lt_temp BY kunnr .
+*    DELETE ADJACENT DUPLICATES FROM lt_temp COMPARING kunnr .
+*    SELECT  kunnr,
+*            name1
+*      INTO  CORRESPONDING FIELDS OF TABLE @lt_kunnr
+*      FROM  kna1
+*      FOR ALL ENTRIES IN @lt_temp
+*      WHERE kunnr = @lt_temp-kunnr
+*       AND  spras = @sy-langu.
+*    SORT lt_kunnr BY kunnr.
+*  ENDIF.
+* Get Partner info
+  lt_temp[] = gt_data[].
+  SORT lt_temp BY vbeln.
+  DELETE ADJACENT DUPLICATES FROM lt_temp COMPARING vbeln.
+  SELECT a~vbeln,
+         a~parvw,
+         a~kunnr,
+         b~name1,
+         b~street,
+         b~city1,
+         b~region,
+         b~post_code1,
+         b~country,
+         b~tel_number
+    INTO TABLE @DATA(lt_vbpa)
+    FROM vbpa AS a
+   INNER JOIN adrc AS b
+      ON a~adrnr = b~addrnumber
+     FOR ALL ENTRIES IN @lt_temp
+   WHERE a~vbeln = @lt_temp-vbeln
+     AND a~posnr = 0
+     AND a~parvw IN ('AG','WE','RE').
+  SORT lt_vbpa BY vbeln parvw.
+
+  CLEAR:lt_temp[],lt_temp,ls_temp.
+  lt_temp[] = gt_data[].
+  IF lt_temp[] IS NOT INITIAL.
+    SORT lt_temp BY knumv .
+    DELETE ADJACENT DUPLICATES FROM lt_temp COMPARING knumv .
+    SELECT  knumv,
+            kposn,
+            kschl,
+            kbetr,
+            kpein
+      INTO  CORRESPONDING FIELDS OF TABLE @lt_prcd
+      FROM  prcd_elements
+      FOR ALL ENTRIES IN @lt_temp
+      WHERE knumv = @lt_temp-knumv
+       AND (  kschl = @lv_zmp0 OR kschl = @lv_zpr0 ).
+    SORT lt_prcd  BY knumv kposn.
+  ENDIF.
+
+* Add start of James - ED1K904372
+*  CLEAR:lt_temp[],lt_temp,ls_temp.
+*  lt_temp[] = gt_data[].
+*  IF lt_temp[] IS NOT INITIAL.
+*    SORT lt_temp BY vbeln .
+*    DELETE ADJACENT DUPLICATES FROM lt_temp COMPARING vbeln .
+*    SELECT vbeln
+*           kunnr
+*           adrnr
+*      INTO TABLE lt_ship_to
+*      FROM  vbpa
+*      FOR ALL ENTRIES IN lt_temp
+*      WHERE vbeln = lt_temp-vbeln
+*       AND  posnr = '000000'
+*       AND  parvw = 'WE'.
+*
+*    IF lt_ship_to[] IS NOT INITIAL.
+*      lt_ship_to_tmp[] = lt_ship_to[].
+*      SORT lt_ship_to BY vbeln.
+*      SORT lt_ship_to_tmp BY adrnr.
+*      DELETE ADJACENT DUPLICATES FROM lt_ship_to_tmp COMPARING adrnr.
+*      SELECT addrnumber
+*             name1
+*             street
+*             city1
+*             region
+*             post_code1
+*             country
+*             tel_number
+*        INTO CORRESPONDING FIELDS OF TABLE lt_ship_to_addr
+*        FROM adrc
+*        FOR ALL ENTRIES IN lt_ship_to_tmp
+*        WHERE addrnumber = lt_ship_to_tmp-adrnr
+*        AND   date_from <= sy-datum
+*        AND   nation = space.
+*
+*      IF sy-subrc = 0.
+*        SORT lt_ship_to_addr BY addrnumber.
+*      ENDIF.
+*    ENDIF.
+*
+**Start of Rachel by 2022.09.12
+*    SELECT   a~vbeln,
+*             a~kunnr,
+*             b~name1
+*        INTO TABLE @lt_bill_to
+*        FROM  vbpa AS a
+*
+*      INNER JOIN kna1 AS b ON a~kunnr = b~kunnr
+*      FOR ALL ENTRIES IN @lt_temp
+*      WHERE   a~vbeln = @lt_temp-vbeln
+*         AND  a~posnr = '000000'
+*         AND  a~parvw = 'RE'
+*         AND  spras = @sy-langu.
+*    SORT lt_bill_to BY vbeln.
+*  ENDIF.
+  CLEAR:lt_temp[],lt_temp,ls_temp.
+  lt_temp[] = gt_data[].
+  IF lt_temp[] IS NOT INITIAL.
+    SORT lt_temp BY vbeln posnr.
+    DELETE ADJACENT DUPLICATES FROM lt_temp COMPARING vbeln posnr.
+    SELECT vbelv,
+           posnv,
+           vbeln,
+           posnn,
+           vbtyp_n,
+           vbtyp_v
+      INTO CORRESPONDING FIELDS OF TABLE @lt_vbfa
+      FROM vbfa
+      FOR ALL ENTRIES IN @lt_temp
+      WHERE vbeln = @lt_temp-vbeln
+      AND   posnn = @lt_temp-posnr.
+
+    IF sy-subrc = 0.
+      SORT lt_vbfa BY vbeln
+                      posnn.
+    ENDIF.
+
+* Get DN
+    SELECT a~vbelv,
+           a~posnv,
+           a~vbeln,
+           a~posnn,
+           a~vbtyp_n,
+           a~vbtyp_v
+      INTO CORRESPONDING FIELDS OF TABLE @lt_vbfa_vl
+      FROM vbfa AS a
+       FOR ALL ENTRIES IN @lt_temp
+     WHERE vbelv = @lt_temp-vbeln
+       AND posnv = @lt_temp-posnr
+       AND vbtyp_n IN ('J','T').
+
+    IF sy-subrc = 0.
+      SORT lt_vbfa_vl BY vbeln
+                         posnn.
+    ENDIF.
+
+* Get billing doc
+    SELECT a~vbelv,
+           a~posnv,
+           a~vbeln,
+           a~posnn,
+           a~vbtyp_n,
+           a~vbtyp_v
+      INTO CORRESPONDING FIELDS OF TABLE @lt_vbfa_vf
+      FROM vbfa AS a
+      INNER JOIN vbrk AS b
+         ON a~vbeln = b~vbeln
+      FOR ALL ENTRIES IN @lt_temp
+      WHERE a~vbelv = @lt_temp-vbeln
+      AND   a~posnv = @lt_temp-posnr
+      AND   a~vbtyp_n IN ('M','O','P')
+      AND   b~fksto = @space.
+
+    IF sy-subrc = 0.
+      SORT lt_vbfa_vf BY vbeln
+                         posnn.
+    ENDIF.
+
+  ENDIF.
+
+*  CLEAR:lt_temp[],lt_temp,ls_temp.
+*  lt_temp[] = gt_data[].
+*  IF lt_temp[] IS NOT INITIAL.
+  IF NOT lt_vbfa_vl[] IS INITIAL.
+*    SORT lt_temp BY vbeln posnr matnr.
+*    DELETE ADJACENT DUPLICATES FROM lt_temp COMPARING vbeln posnr matnr.
+    SELECT a~vgbel,
+           a~vgpos,
+           a~vbeln,
+           a~posnr,
+           a~uepos,
+           a~matnr,
+           a~lfimg,
+           a~prosa,
+           b~lfdat,
+           b~wadat_ist
+         INTO TABLE @DATA(lt_lips)
+         FROM lips AS a
+        INNER JOIN likp AS b
+           ON a~vbeln = b~vbeln
+*         FOR ALL ENTRIES IN @lt_temp
+*         WHERE vgbel = @lt_temp-vbeln
+*           AND posnr = @lt_temp-posnr
+*           AND matnr = @lt_temp-matnr.
+         FOR ALL ENTRIES IN @lt_vbfa_vl
+         WHERE a~vbeln = @lt_vbfa_vl-vbeln
+           AND a~posnr = @lt_vbfa_vl-posnn.
+
+    IF sy-subrc = 0.
+      DATA(lt_lips_tmp) = lt_lips.
+      DELETE lt_lips_tmp WHERE prosa <> 'B'.  "Not replacement item
+      IF NOT lt_lips_tmp[] IS INITIAL.
+        SORT lt_lips_tmp BY vgbel vgpos matnr.
+        DELETE ADJACENT DUPLICATES FROM lt_lips_tmp COMPARING vgbel vgpos matnr.
+        SELECT vbeln,
+               uepos,
+               matnr,
+               posnr
+          INTO TABLE @DATA(lt_replace)
+          FROM vbap
+           FOR ALL ENTRIES IN @lt_lips_tmp
+         WHERE vbeln = @lt_lips_tmp-vgbel
+           AND uepos = @lt_lips_tmp-vgpos
+           AND matnr = @lt_lips_tmp-matnr
+           AND prosa = @lt_lips_tmp-prosa.
+        SORT lt_replace BY vbeln uepos matnr.
+        LOOP AT lt_lips ASSIGNING FIELD-SYMBOL(<ls_lips>) WHERE prosa = 'B'.
+          READ TABLE lt_replace INTO DATA(ls_replace) WITH KEY vbeln = <ls_lips>-vgbel
+                                                               uepos = <ls_lips>-vgpos
+                                                               matnr = <ls_lips>-matnr
+                                                      BINARY SEARCH.
+          <ls_lips>-vgpos = ls_replace-posnr.
+        ENDLOOP.
+      ENDIF.
+* Get tracking delivery on date
+      SORT lt_lips BY vbeln posnr.
+      SELECT a~vbelv,
+             a~posnv,
+             a~vbeln,
+             a~posnn,
+             b~carrier,
+             b~trackingnum AS trackingnumber,
+             c~shipdate,
+             c~line,
+             c~datum
+        INTO TABLE @DATA(lt_tracking)
+        FROM vbfa AS a
+       INNER JOIN /erpis/vekp AS b
+          ON a~vbeln = b~venum
+       LEFT OUTER JOIN /erpis/trackship AS c
+          ON b~carrier = c~carrier
+         AND b~mastertrack = c~trackingnumber
+         AND c~eventid = 'DL'
+         FOR ALL ENTRIES IN @lt_lips
+       WHERE a~vbelv = @lt_lips-vbeln
+         AND a~posnv = @lt_lips-posnr
+         AND a~vbtyp_n = 'X'
+         AND a~vbtyp_V = 'J'.
+*         AND c~eventid = 'DL'.
+      SORT lt_tracking BY vbelv posnv line.
+      DELETE ADJACENT DUPLICATES FROM lt_tracking COMPARING vbelv posnv.
+    ENDIF.
+  ENDIF.
+
+  IF NOT lt_vbfa_vf[] IS INITIAL.
+    SELECT  a~vbeln,
+            a~posnr,
+            a~vgbel,
+            a~vgpos,
+            a~aubel,
+            a~aupos,
+            a~matnr,
+            a~fkimg,
+            a~netwr,
+            a~vgtyp,
+            a~vbtyp_ana,
+            a~prosa,
+            b~fkdat
+       INTO CORRESPONDING FIELDS OF TABLE @lt_vbrp
+         FROM vbrp AS a
+       INNER JOIN vbrk AS b
+          ON a~vbeln = b~vbeln
+         FOR ALL ENTRIES IN @lt_vbfa_vf
+        WHERE a~vbeln = @lt_vbfa_vf-vbeln
+          AND a~posnr = @lt_vbfa_vf-posnn
+          AND b~fksto = @space.
+
+    IF sy-subrc = 0.
+      DATA(lt_vbrp_tmp) = lt_vbrp[].
+      SORT lt_vbrp_tmp BY vbeln.
+      DELETE ADJACENT DUPLICATES FROM lt_vbrp_tmp COMPARING vbeln.
+      SELECT DISTINCT xblnr,
+             augbl
+        FROM bsad
+        INTO TABLE @lt_bsad
+        FOR ALL ENTRIES IN @lt_vbrp_tmp
+        WHERE xblnr = @lt_vbrp_tmp-vbeln
+          AND blart = 'RV'. "@lv_rv.
+      SORT lt_bsad BY xblnr.
+      LOOP AT lt_bsad INTO ls_bsad.
+        ls_vbrp-augbl = ls_bsad-augbl.
+        MODIFY lt_vbrp FROM ls_vbrp TRANSPORTING augbl
+          WHERE vbeln = ls_bsad-xblnr.
+      ENDLOOP.
+
+      lt_vbrp_tmp[] = lt_vbrp[].
+      DELETE lt_vbrp_tmp WHERE prosa <> 'B'.  "Delete not relacement item
+      IF NOT lt_vbrp_tmp[] IS INITIAL.
+        SORT lt_vbrp_tmp BY aubel aupos matnr.
+        DELETE ADJACENT DUPLICATES FROM lt_vbrp_tmp COMPARING aubel aupos matnr.
+        FREE lt_replace.
+        SELECT vbeln,
+               uepos,
+               matnr,
+               posnr
+          INTO TABLE @lt_replace
+          FROM vbap
+           FOR ALL ENTRIES IN @lt_vbrp_tmp
+         WHERE vbeln = @lt_vbrp_tmp-aubel
+           AND uepos = @lt_vbrp_tmp-aupos
+           AND matnr = @lt_vbrp_tmp-matnr
+           AND prosa = @lt_vbrp_tmp-prosa.
+        SORT lt_replace BY vbeln uepos matnr.
+        LOOP AT lt_vbrp ASSIGNING FIELD-SYMBOL(<ls_vbrp>) WHERE prosa = 'B'.
+          READ TABLE lt_replace INTO ls_replace WITH KEY vbeln = <ls_vbrp>-aubel
+                                                         uepos = <ls_vbrp>-aupos
+                                                         matnr = <ls_vbrp>-matnr
+                                                BINARY SEARCH.
+          <ls_vbrp>-aupos = ls_replace-posnr.
+        ENDLOOP.
+      ENDIF.
+    ENDIF.
+  ENDIF.
+
+  lt_temp[] = gt_data[].
+  SORT lt_temp BY matnr.
+  DELETE ADJACENT DUPLICATES FROM lt_temp COMPARING matnr.
+  SELECT * FROM makt INTO TABLE lt_makt FOR ALL ENTRIES IN lt_temp
+  WHERE matnr = lt_temp-matnr AND spras = sy-langu.
+  SORT lt_makt BY matnr.
+
+  DATA(lt_lips_vl) = lt_lips[].
+  SORT lt_lips_vl BY vbeln posnr.
+  SORT lt_lips  BY vgbel vgpos vbeln posnr.
+  SORT lt_vbrp BY aubel aupos vgbel vgpos vbeln posnr.
+  CLEAR:gs_data.
+  SORT gt_data BY vbeln posnr.
+
+  LOOP AT gt_data INTO gs_data.
+*     Time out
+    DATA(g_timeout1) = sy-tabix MOD 10000.
+    IF g_timeout1 EQ 0.
+      CALL FUNCTION 'TH_REDISPATCH'.
+    ENDIF.
+*    gs_data = ls_data.
+    DATA(ls_data) = gs_data.
+
+    AT NEW vbeln.
+      CLEAR: ls_dtype.
+      READ TABLE lt_dtype INTO ls_dtype WITH KEY auart = ls_data-auart
+                                        BINARY SEARCH.
+*      IF sy-subrc = 0.
+*         gs_data-bezei = ls_dtype-bezei.
+*      ENDIF.
+
+      CLEAR ls_otype.
+      READ TABLE lt_otype INTO ls_otype WITH KEY augru = ls_data-augru
+                                        BINARY SEARCH.
+*      IF sy-subrc = 0.
+*         gs_data-bezei_r = ls_otype-bezei_r.
+*      ENDIF.
+
+*      READ TABLE lt_kunnr INTO ls_kunnr WITH KEY kunnr = gs_data-kunnr
+*                                        BINARY SEARCH.
+*      IF sy-subrc = 0.
+*        gs_data-name1 = ls_kunnr-name1.
+*      ENDIF.
+      READ TABLE lt_vbpa INTO DATA(ls_vbpa_ag) WITH KEY vbeln = gs_data-vbeln
+                                                        parvw = 'AG'
+                                               BINARY SEARCH.
+      IF sy-subrc <> 0.
+        CLEAR ls_vbpa_ag.
+      ENDIF.
+
+      READ TABLE lt_vbpa INTO DATA(ls_vbpa_we) WITH KEY vbeln = gs_data-vbeln
+                                                        parvw = 'WE'
+                                               BINARY SEARCH.
+      IF sy-subrc <> 0.
+        CLEAR ls_vbpa_we.
+      ENDIF.
+
+      READ TABLE lt_vbpa INTO DATA(ls_vbpa_re) WITH KEY vbeln = gs_data-vbeln
+                                                        parvw = 'RE'
+                                               BINARY SEARCH.
+      IF sy-subrc <> 0.
+        CLEAR ls_vbpa_re.
+      ENDIF.
+
+    ENDAT.
+
+    IF gs_data-auart EQ lv_z008 OR  gs_data-auart EQ lv_z007.
+      gs_data-kwmeng = gs_data-zmeng.
+    ENDIF.
+    gs_data-bezei = ls_dtype-bezei.
+    gs_data-bezei_r = ls_otype-bezei_r.
+    gs_data-name1 = ls_vbpa_ag-name1.
+
+    READ TABLE lt_prcd INTO DATA(ls_prco) WITH KEY knumv = gs_data-knumv
+                                                   kposn = gs_data-posnr
+                                                   kschl = lv_zmp0
+                                          BINARY SEARCH.
+    IF sy-subrc = 0.
+      IF ls_prco-kpein <> 0.
+        gs_data-netwr_p = ls_prco-kbetr / ls_prco-kpein.
+      ENDIF.
+    ELSE.
+      READ TABLE lt_prcd INTO DATA(ls_prco1) WITH KEY knumv = gs_data-knumv
+                                                      kposn = gs_data-posnr
+                                                      kschl = lv_zpr0
+                                        BINARY SEARCH.
+      IF sy-subrc = 0.
+        IF ls_prco1-kpein <> 0.
+          gs_data-netwr_p  = ls_prco1-kbetr / ls_prco1-kpein.
+        ENDIF.
+      ENDIF.
+
+    ENDIF.
+*    READ TABLE lt_bill_to INTO ls_bill_to WITH KEY vbeln = gs_data-vbeln
+*                                                   kunnr = gs_data-kunnr
+*                                            BINARY SEARCH.
+*    IF sy-subrc = 0.
+*      gs_data-bill_to = ls_bill_to-kunnr.
+*      gs_data-name2 = ls_bill_to-name1.
+*    ENDIF.
+    gs_data-bill_to = ls_vbpa_re-kunnr.
+    gs_data-name2 = ls_vbpa_re-name1.
+
+    gs_output-vkorg   = gs_data-vkorg.
+    gs_output-auart   = gs_data-auart.
+    gs_output-bezei   = gs_data-bezei.
+    gs_output-augru   = gs_data-augru.
+    gs_output-bezei_r = gs_data-bezei_r.
+    gs_output-posnr   = gs_data-posnr.
+    gs_output-matnr   = gs_data-matnr.
+*    gs_output-kwmeng  = gs_data-kwmeng.
+*    gs_output-netwr   = gs_data-netwr.
+    IF gs_data-kwmeng = 0.
+      lv_netwr = gs_data-netwr.
+    ELSE.
+      lv_netwr = gs_data-netwr / gs_data-kwmeng.
+    ENDIF.
+    gs_output-netwr_p = gs_data-netwr_p.
+    gs_output-erdat   = gs_data-erdat.
+    gs_output-kunnr   = gs_data-kunnr.
+    gs_output-name1   = gs_data-name1.
+    gs_output-bill_to = gs_data-bill_to.
+    gs_output-name2   = gs_data-name2.
+    gs_output-vbeln   = gs_data-vbeln.
+    gs_output-bstkd   = gs_data-bstkd.
+
+    gs_output-werks = gs_data-werks.
+
+    READ TABLE lt_makt INTO DATA(ls_makt) WITH KEY matnr = gs_data-matnr
+                                          BINARY SEARCH.
+    IF sy-subrc = 0.
+      gs_output-maktx = ls_makt-maktx.
+    ENDIF.
+
+    READ TABLE lt_vbfa WITH KEY vbeln = gs_data-vbeln
+                                posnn = gs_data-posnr BINARY SEARCH.
+    IF sy-subrc = 0.
+      gs_output-origin_doc = lt_vbfa-vbelv.
+    ENDIF.
+
+*    READ TABLE lt_ship_to WITH KEY vbeln = gs_data-vbeln BINARY SEARCH.
+*    IF sy-subrc = 0.
+*      gs_output-ship_to = lt_ship_to-kunwe.
+** Ship-to address
+*      READ TABLE lt_ship_to_addr WITH KEY addrnumber = lt_ship_to-adrnr BINARY SEARCH.
+*      IF sy-subrc = 0.
+** Ship-to Name
+*        gs_output-sh_name1 = lt_ship_to_addr-name1.
+*        gs_output-sh_street = lt_ship_to_addr-street.
+*        gs_output-sh_city1 = lt_ship_to_addr-city1.
+*        gs_output-sh_region = lt_ship_to_addr-region.
+*        gs_output-sh_post_code1 = lt_ship_to_addr-post_code1.
+** Country
+*        gs_output-sh_country = lt_ship_to_addr-country.
+*        gs_output-sh_telno   = lt_ship_to_addr-tel_number.
+*      ENDIF.
+*    ENDIF.
+    gs_output-ship_to = ls_vbpa_we-kunnr.
+* Ship-to Name
+    gs_output-sh_name1 = ls_vbpa_we-name1.
+    gs_output-sh_street = ls_vbpa_we-street.
+    gs_output-sh_city1 = ls_vbpa_we-city1.
+    gs_output-sh_region = ls_vbpa_we-region.
+    gs_output-sh_post_code1 = ls_vbpa_we-post_code1.
+* Country
+    gs_output-sh_country = ls_vbpa_we-country.
+    gs_output-sh_telno   = ls_vbpa_we-tel_number.
+
+    READ TABLE lt_vbrp TRANSPORTING NO FIELDS WITH KEY aubel = gs_data-vbeln
+                                                       aupos = gs_data-posnr
+                                              BINARY SEARCH.
+    IF sy-subrc = 0.
+      lv_tabix = sy-tabix.
+      LOOP AT lt_vbrp INTO ls_vbrp FROM lv_tabix.
+        IF ls_vbrp-aubel <> gs_data-vbeln
+        OR ls_vbrp-aupos <> gs_data-posnr.
+          EXIT.
+        ENDIF.
+        gs_output-vbelv = ls_vbrp-vbeln.
+        gs_output-posnr_vf = ls_vbrp-posnr.
+        gs_output-augbl = ls_vbrp-augbl.
+        gs_output-fkdat = ls_vbrp-fkdat.
+        gs_output-kwmeng  = ls_vbrp-fkimg.
+        gs_output-netwr = ls_vbrp-netwr.
+        gs_data-kwmeng = gs_data-kwmeng - ls_vbrp-fkimg.
+        gs_data-netwr = gs_data-netwr - ls_vbrp-netwr.
+
+        IF ls_vbrp-vgtyp = 'J'
+        OR ls_vbrp-vgtyp = 'T'.
+          gs_output-vbeld = ls_vbrp-vgbel.
+          gs_output-posnr_vl = ls_vbrp-vgpos.
+          READ TABLE lt_lips_vl INTO DATA(ls_lips) WITH KEY vbeln = ls_vbrp-vgbel
+                                                            posnr = ls_vbrp-vgpos
+                                                    BINARY SEARCH.
+          IF sy-subrc = 0.
+            DELETE lt_lips WHERE vbeln = ls_lips-vbeln
+                             AND posnr = ls_lips-posnr.
+          ENDIF.
+          IF ls_vbrp-prosa = 'B'.
+            gs_output-kwmeng  = ls_lips-lfimg.
+            gs_data-kwmeng = gs_data-kwmeng - ls_lips-lfimg.
+          ENDIF.
+          gs_output-wadat_ist = ls_lips-wadat_ist.
+          gs_output-lfdat = ls_lips-lfdat.
+          READ TABLE lt_tracking INTO DATA(ls_tracking) WITH KEY vbelv = ls_vbrp-vgbel
+                                                                 posnv = ls_vbrp-vgpos
+                                                        BINARY SEARCH.
+          gs_output-trackingnumber = ls_tracking-trackingnumber.
+          gs_output-dlvon = ls_tracking-datum.
+          CLEAR ls_tracking.
+          CLEAR ls_lips.
+        ENDIF.
+        APPEND gs_output TO gt_output.
+      ENDLOOP.
+    ENDIF.
+
+    IF gs_data-kwmeng = 0.
+      CLEAR gs_output.
+      CONTINUE.
+    ELSE.
+      CLEAR: gs_output-vbeld,
+             gs_output-posnr_vl,
+             gs_output-kwmeng,
+             gs_output-netwr,
+             gs_output-wadat_ist,
+             gs_output-lfdat,
+             gs_output-vbelv,
+             gs_output-posnr_vf,
+             gs_output-augbl,
+             gs_output-fkdat,
+             gs_output-trackingnumber,
+             gs_output-dlvon.
+    ENDIF.
+
+    READ TABLE lt_lips TRANSPORTING NO FIELDS WITH KEY vgbel = gs_data-vbeln
+                                                       vgpos = gs_data-posnr
+                                              BINARY SEARCH.
+    IF sy-subrc = 0.
+      lv_tabix = sy-tabix.
+      LOOP AT lt_lips INTO ls_lips FROM lv_tabix.
+        IF gs_data-vbeln <> ls_lips-vgbel
+        OR gs_data-posnr <> ls_lips-vgpos.
+          EXIT.
+        ENDIF.
+        IF ls_lips-prosa = 'A'.
+          LOOP AT lt_lips INTO DATA(ls_lips_sub) WHERE vbeln = ls_lips-vbeln
+                                                   AND uepos = ls_lips-posnr.
+            ls_lips-lfimg = ls_lips-lfimg + ls_lips_sub-lfimg.
+          ENDLOOP.
+        ENDIF.
+        gs_output-kwmeng = ls_lips-lfimg.
+        gs_output-netwr = ls_lips-lfimg * lv_netwr.
+        gs_data-kwmeng = gs_data-kwmeng - ls_lips-lfimg.
+        gs_data-netwr = gs_data-netwr - gs_output-netwr.
+        gs_output-vbeld   = ls_lips-vbeln.
+        gs_output-posnr_vl = ls_lips-posnr.
+        gs_output-wadat_ist = ls_lips-wadat_ist.
+        gs_output-lfdat = ls_lips-lfdat.
+
+        READ TABLE lt_tracking INTO ls_tracking WITH KEY vbelv = ls_lips-vbeln
+                                                         posnv = ls_lips-posnr
+                                                BINARY SEARCH.
+        gs_output-trackingnumber = ls_tracking-trackingnumber.
+        gs_output-dlvon = ls_tracking-datum.
+        APPEND gs_output TO gt_output.
+        CLEAR ls_tracking.
+      ENDLOOP.
+    ENDIF.
+
+    IF gs_data-kwmeng > 0.
+      CLEAR: gs_output-vbeld,
+             gs_output-posnr_vl,
+             gs_output-wadat_ist,
+             gs_output-lfdat,
+             gs_output-vbelv,
+             gs_output-posnr_vf,
+             gs_output-augbl,
+             gs_output-fkdat,
+             gs_output-trackingnumber,
+             gs_output-dlvon.
+      gs_output-kwmeng = gs_data-kwmeng.
+      gs_output-netwr = gs_data-netwr.
+      APPEND gs_output TO gt_output.
+      CLEAR gs_output.
+    ENDIF.
+*    CLEAR:gs_data,gs_output.
+  ENDLOOP.
+
+*  CLEAR:lt_output_t[],lt_output_t,ls_output_t.
+*  lt_output_t[] = lt_output[].
+*  IF  lt_output_t[] IS NOT INITIAL.
+*    SORT  lt_output_t BY vbeln .
+*    DELETE ADJACENT DUPLICATES FROM lt_temp COMPARING vbeln.
+*    SELECT  a~vbeln,
+*            a~aubel,
+*            a~vgbel,
+*            a~aupos,
+*            a~vbtyp_ana,
+*            b~fkdat
+*       INTO CORRESPONDING FIELDS OF TABLE @lt_vbrp
+*         FROM vbrp AS a
+*       INNER JOIN vbrk AS b
+*          ON a~vbeln = b~vbeln
+*         FOR ALL ENTRIES IN @lt_output_t
+*        WHERE a~aubel = @lt_output_t-vbeln
+*          AND b~fksto = @space.
+*  ENDIF.
+*  SORT lt_vbrp BY vbeln.
+
+*  SELECT augbl,
+*         xblnr
+*    FROM bsad
+*    INTO CORRESPONDING FIELDS OF TABLE @lt_bsad
+*    FOR ALL ENTRIES IN @lt_vbrp
+*    WHERE xblnr = @lt_vbrp-vbeln
+*      AND blart = @lv_rv.
+*  SORT lt_bsad BY xblnr .
+*  DELETE ADJACENT DUPLICATES FROM lt_bsad COMPARING xblnr .
+*  CLEAR:ls_vbrp.
+*  LOOP AT lt_vbrp INTO ls_vbrp.
+*    READ TABLE lt_bsad INTO ls_bsad WITH KEY xblnr = ls_vbrp-vbeln
+*                                             BINARY SEARCH.
+*    IF sy-subrc = 0.
+*      ls_vbrp-augbl = ls_bsad-augbl.
+*    ENDIF.
+*    MODIFY lt_vbrp FROM ls_vbrp.
+*    CLEAR:ls_vbrp.
+*  ENDLOOP.
+  IF 1 = 2.
+    LOOP AT lt_output INTO gs_output .
+*     Time out
+      DATA(g_timeout) = sy-tabix MOD 10000.
+      IF g_timeout EQ 0.
+        CALL FUNCTION 'TH_REDISPATCH'.
+      ENDIF.
+      CLEAR:ls_vbrp.
+      SORT lt_vbrp BY aubel vgbel aupos.
+      READ TABLE lt_vbrp INTO ls_vbrp WITH KEY aubel = gs_output-vbeln
+                                               vgbel = gs_output-vbeld
+                                               aupos = gs_output-posnr
+                                               vbtyp_ana = 'M'.
+      IF sy-subrc = 0.
+        CLEAR:lv_tabix.
+        LOOP AT lt_vbrp INTO ls_vbrp FROM  lv_tabix WHERE aubel = gs_output-vbeln
+                                                      AND vgbel = gs_output-vbeld
+                                                      AND aupos = gs_output-posnr
+                                                      AND vbtyp_ana = 'M'.
+
+          IF gs_output-vbeln = ls_vbrp-aubel AND gs_output-vbeld = ls_vbrp-vgbel
+              AND gs_output-posnr = ls_vbrp-aupos.
+            gs_output-augbl = ls_vbrp-augbl.
+            gs_output-vbelv = ls_vbrp-vbeln.
+            gs_output-fkdat = ls_vbrp-fkdat.
+            APPEND  gs_output TO gt_output.
+
+          ELSE.
+            EXIT.
+
+          ENDIF.
+
+        ENDLOOP.
+        CLEAR:gs_output.
+      ELSE.
+        CLEAR:ls_vbrp.
+        SORT lt_vbrp BY aubel aupos.
+        READ TABLE lt_vbrp INTO ls_vbrp WITH KEY aubel = gs_output-vbeln
+                                                 aupos = gs_output-posnr.
+
+        IF sy-subrc = 0.
+          CLEAR:lv_tabix.
+          LOOP AT lt_vbrp INTO ls_vbrp FROM  lv_tabix WHERE aubel = gs_output-vbeln
+                                                     AND aupos = gs_output-posnr.
+            IF gs_output-vbeln = ls_vbrp-aubel AND gs_output-posnr = ls_vbrp-aupos.
+              gs_output-vbelv  = ls_vbrp-vbeln.
+              gs_output-augbl = ls_vbrp-augbl.
+              gs_output-fkdat = ls_vbrp-fkdat.
+              APPEND  gs_output TO gt_output.
+            ELSE.
+              EXIT.
+            ENDIF.
+          ENDLOOP.
+        ELSE.
+          APPEND  gs_output TO gt_output.
+          CLEAR:gs_output.
+        ENDIF.
+
+      ENDIF.
+
+    ENDLOOP.
+  ENDIF.
+
+  IF so_vbeld[] IS NOT INITIAL.
+    DELETE gt_output WHERE vbeld NOT IN so_vbeld.
+  ENDIF.
+  IF so_vbelv[] IS NOT INITIAL .
+    DELETE gt_output WHERE vbelv NOT IN so_vbelv.
+  ENDIF.
+  IF  so_augbl[] IS NOT INITIAL .
+    DELETE gt_output WHERE augbl NOT IN so_augbl[].
+  ENDIF.
+  IF gt_output IS INITIAL.
+    MESSAGE TEXT-f19 TYPE 'S' DISPLAY LIKE 'E'.
+  ELSE.
+
+    PERFORM frm_display_data USING gt_output.
+
+  ENDIF.
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form FRM_DISPLAY_DATA
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*&      --> LT_DATA
+*&---------------------------------------------------------------------*
+FORM frm_display_data  USING    ut_data TYPE STANDARD TABLE.
+
+  DEFINE set_alv_column_text.
+    lr_column ?= lr_salv->get_columns( )->get_column( &1 ).
+      lr_column->set_short_text( CONV #( '' ) ).
+      lr_column->set_medium_text( CONV #( '' ) ).
+      lr_column->set_long_text( CONV #( &2 ) ).
+      lr_column->set_output_length( CONV #( &3 ) ).
+  END-OF-DEFINITION.
+
+  DATA: lr_columns TYPE REF TO cl_salv_columns_table,
+        lr_column  TYPE REF TO cl_salv_column_table,
+        lr_events  TYPE REF TO cl_salv_events_table.
+
+  TRY .
+      CALL METHOD cl_salv_table=>factory
+        IMPORTING
+          r_salv_table = lr_salv
+        CHANGING
+          t_table      = ut_data.
+
+      lr_salv->get_columns( )->set_optimize( abap_true ).
+      lr_salv->get_functions( )->set_all( abap_true ).
+      lr_salv->get_layout( )->set_key( VALUE #( report = sy-cprog ) ).
+      lr_salv->get_layout( )->set_save_restriction( if_salv_c_layout=>restrict_none ).
+      lr_salv->get_layout( )->set_default( abap_true ).
+      lr_salv->get_display_settings( )->set_striped_pattern( cl_salv_display_settings=>true ).
+      lr_columns = lr_salv->get_columns( ).
+      set_alv_column_text:  'VKORG'     TEXT-f01 '10',
+                            'AUART'     TEXT-f02 '10',
+                            'BEZEI'     TEXT-f03 '25',
+                            'AUGRU'     TEXT-f04 '10',
+                            'BEZEI_R'   TEXT-f05 '40',
+                            'BSTKD'     TEXT-f21 '40',
+                            'POSNR'     TEXT-f06 '10',
+                            'MATNR'     TEXT-f07 '40',
+                            'MAKTX'     TEXT-f38 '20',
+                            'KWMENG'    TEXT-f08 '30',
+                            'NETWR'     TEXT-f09 '30',
+                            'NETWR_P'   TEXT-f10 '30',
+                            'ERDAT'     TEXT-f11 '10',
+                            'KUNNR'     TEXT-f12 '10',
+                            'NAME1'     TEXT-f13 '30',
+                            'BILL_TO'   TEXT-f14 '10',
+                            'NAME2'     TEXT-f20 '30',
+                            'VBELN'     TEXT-f15 '10',
+                            'VBELD'     TEXT-f16 '10',
+                            'POSNR_VL'  TEXT-f45 '25',
+                            'VBELV'     TEXT-f17 '10',
+                            'POSNR_VF'  TEXT-f44 '25',
+                            'FKDAT'     TEXT-f41 '12',
+                            'AUGBL'     TEXT-f18 '10'.
+* Add start of James - ED1K904372
+      set_alv_column_text:  'SHIP_TO'     TEXT-f22 '10',
+                            'SH_NAME1' TEXT-f23 '40',
+*                            'SH_NAME2' TEXT-f24 '40',
+*                            'SH_NAME3' TEXT-f25 '40',
+*                            'SH_NAME4' TEXT-f26 '40',
+                            'SH_STREET' TEXT-f27 '60',
+*                            'SH_STR_SUPPL1' TEXT-f28 '40',
+*                            'SH_STR_SUPPL2' TEXT-f29 '40',
+*                            'SH_STR_SUPPL3' TEXT-f30 '40',
+*                            'SH_LOCATION' TEXT-f31 '40',
+                            'SH_CITY1' TEXT-f32 '40',
+                            'SH_REGION' TEXT-f33 '3',
+                            'SH_POST_CODE1' TEXT-f34 '10',
+                            'SH_COUNTRY' TEXT-f35 '3',
+                            'SH_TELNO'   TEXT-f40 '20'.
+* Add end of James - ED1K904372
+
+* Add start of James - D1K904546
+      set_alv_column_text:  'WERKS'     TEXT-f36 '4',
+                            'ORIGIN_DOC' TEXT-f37 '10'.
+* Add end of James - D1K904546
+      set_alv_column_text: 'WADAT_IST' TEXT-f39 '10'.
+      set_alv_column_text: 'LFDAT' TEXT-f42 '18'.
+      set_alv_column_text: 'TRACKINGNUMBER' TEXT-f46 '20'.
+      set_alv_column_text: 'DLVON' TEXT-f43 '19'.
+
+      lr_salv->display( ).
+    CATCH cx_salv_msg cx_salv_not_found.                "#EC NO_HANDLER
+  ENDTRY.
+ENDFORM.
+
+*&---------------------------------------------------------------------*
+*& Form check_sales_org
+*&---------------------------------------------------------------------*
+*& Check Sales Org.
+*&---------------------------------------------------------------------*
+FORM check_sales_org .
+
+  FREE gra_vkorg.
+  SELECT vkorg
+    INTO TABLE @DATA(lt_vkorg)
+    FROM tvko
+   WHERE vkorg IN @so_vkorg.
+
+  IF sy-subrc <> 0.
+    MESSAGE e013(zsd01).
+  ENDIF.
+
+  SORT lt_vkorg BY vkorg.
+  LOOP AT lt_vkorg INTO DATA(ls_vkorg).
+    AUTHORITY-CHECK OBJECT 'V_VBAK_VKO'
+    ID 'VKORG' FIELD ls_vkorg-vkorg
+    ID 'ACTVT' FIELD '03'.
+    IF sy-subrc = 0.
+      APPEND INITIAL LINE TO gra_vkorg ASSIGNING FIELD-SYMBOL(<ls_vkorg>).
+      <ls_vkorg>-sign = 'I'.
+      <ls_vkorg>-option = 'EQ'.
+      <ls_vkorg>-low = ls_vkorg-vkorg.
+    ENDIF.
+  ENDLOOP.
+
+  IF gra_vkorg[] IS INITIAL.
+    MESSAGE e014(zsd01).
+  ENDIF.
+
+ENDFORM.

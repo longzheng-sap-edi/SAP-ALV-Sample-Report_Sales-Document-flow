@@ -1,0 +1,21 @@
+*&---------------------------------------------------------------------*
+*& Include          ZSDR_022_SEL
+*&---------------------------------------------------------------------*
+*-----------------------------------------------------------------------
+*   S E L E C T I O N   S C R E E N
+*-----------------------------------------------------------------------
+SELECTION-SCREEN BEGIN OF BLOCK a1 WITH FRAME TITLE TEXT-001.
+
+  SELECT-OPTIONS:so_vkorg FOR vbak-vkorg OBLIGATORY MEMORY ID vko,"sales org
+                 so_auart FOR vbak-auart,"Order Type
+                 so_kunnr FOR vbak-kunnr,"Sold-To-Party
+                 so_erdat FOR vbak-erdat,"order Create Date
+                 so_vbeln FOR vbak-vbeln,"sales Doc#
+                 so_vbeld FOR lips-vbeln,"delivery DOc#
+                 so_vbelv FOR vbrk-vbeln,"billing Doc#
+                 so_augbl FOR bsad-augbl,"clearing D0c#
+                 so_bstkd FOR vbkd-bstkd.
+* Add start of LongZheng - ED1K904617
+  SELECT-OPTIONS: so_matnr FOR vbap-matnr.
+* Add end of James - ED1K904617
+SELECTION-SCREEN END OF BLOCK a1.
